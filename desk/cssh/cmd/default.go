@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/ElmerMosquera2/cssh/desk/cssh/internal/profile"
 	"github.com/spf13/cobra"
-	"github.com/ElmerMosquera2/cssh/desk/cli/internal/profile"
 )
 
 var defaultCmd = &cobra.Command{

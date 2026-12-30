@@ -5,7 +5,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/ElmerMosquera2/cssh/desk/cli/internal/profile"
+	"github.com/ElmerMosquera2/cssh/desk/cssh/internal/profile"
 )
 
 // VerifySSH performs a fail-fast SSH check against the remote host using the specified key.

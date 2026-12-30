@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ElmerMosquera2/cssh/desk/cli/internal/profile"
+	"github.com/ElmerMosquera2/cssh/desk/cssh/internal/profile"
 )
 
 // ResolveProfile resolves which profile to use for cloning according to the resolution table:

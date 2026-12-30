@@ -1,4 +1,4 @@
-module github.com/ElmerMosquera2/cssh/desk/cli
+module github.com/ElmerMosquera2/cssh/desk/cssh
 
 go 1.27.3
 

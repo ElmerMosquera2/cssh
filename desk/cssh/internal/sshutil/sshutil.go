@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ElmerMosquera2/cssh/desk/cli/internal/profile"
+	"github.com/ElmerMosquera2/cssh/desk/cssh/internal/profile"
 )
 
 // SupportedKeyTypes lists valid SSH key types.

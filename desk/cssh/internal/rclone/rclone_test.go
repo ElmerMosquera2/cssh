@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ElmerMosquera2/cssh/desk/cli/internal/profile"
+	"github.com/ElmerMosquera2/cssh/desk/cssh/internal/profile"
 )
 
 func TestParseGitURL(t *testing.T) {
@@ -161,13 +161,13 @@ func TestExecuteDryRun(t *testing.T) {
 	if !strings.Contains(out, "GIT_SSH_COMMAND=") {
 		t.Errorf("expected GIT_SSH_COMMAND in dry-run, got: %s", out)
 	}
-	if !strings.Contains(out, "git -C mi-app config core.sshCommand") {
+	if !strings.Contains(out, `git -C "mi-app" config --local core.sshCommand`) {
 		t.Errorf("expected core.sshCommand binding, got: %s", out)
 	}
-	if !strings.Contains(out, "git -C mi-app config user.name \"Pers Name\"") {
+	if !strings.Contains(out, `git -C "mi-app" config --local user.name "Pers Name"`) {
 		t.Errorf("expected user.name binding, got: %s", out)
 	}
-	if !strings.Contains(out, "git -C mi-app config user.email \"pers@mail.com\"") {
+	if !strings.Contains(out, `git -C "mi-app" config --local user.email "pers@mail.com"`) {
 		t.Errorf("expected user.email binding, got: %s", out)
 	}
 }
@@ -222,7 +222,7 @@ func TestCloneAndBindingOnDisk(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to get core.sshCommand: %v", err)
 	}
-	expectedSSH := "ssh -i " + fakeKey + " -o IdentitiesOnly=yes"
+	expectedSSH := "ssh -i '" + filepath.ToSlash(fakeKey) + "' -o IdentitiesOnly=yes"
 	if strings.TrimSpace(string(outSSH)) != expectedSSH {
 		t.Errorf("expected core.sshCommand %q, got %q", expectedSSH, strings.TrimSpace(string(outSSH)))
 	}

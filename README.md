@@ -56,6 +56,7 @@ sequenceDiagram
 | `cssh profile list` | Lista todos los perfiles configurados indicando el default. |
 | `cssh profile show <perfil>` | Muestra información detallada, estado en disco y clave pública. |
 | `cssh profile default <perfil>` | Establece el perfil predeterminado. |
+| `cssh profile adopt <perfil> [flags]` | Ata un repositorio Git existente a un perfil configurado (`core.sshCommand`, `user.name`, `user.email`). |
 | `cssh profile remove <perfil> [--force]` | Elimina el perfil del TOML (con confirmación interactiva, sin borrar las llaves físicas). |
 | `cssh rclone [<perfil>] <url> [flags]` | Clona un repositorio SSH atándolo a su identidad y clave SSH. |
 
@@ -67,13 +68,13 @@ Requiere **Go 1.27** o superior, `git` y `ssh-keygen`.
 
 ```bash
 # Clonar o entrar al directorio del proyecto
-cd desk/cli
+cd desk/cssh
 
 # Compilar binario
-go build -o cssh ./cmd/cssh
+go build -o cssh .
 
 # (Opcional) Instalar en tu PATH ($GOPATH/bin)
-go install ./cmd/cssh
+go install .
 ```
 
 ---
@@ -125,7 +126,22 @@ cssh profile show personal
 cssh profile default empresa
 ```
 
-### 5. Clonar Repositorios con `rclone`
+### 5. Adoptar un Repositorio Existente
+
+Para aplicar un perfil ya configurado a un repositorio Git existente (sin volver a clonarlo):
+
+```bash
+# Desde dentro del repositorio (o cualquier subdirectorio)
+cssh profile adopt personal
+
+# Especificando otra ruta
+cssh profile adopt empresa --repo /ruta/al/repositorio
+
+# Previsualizar sin modificar .git/config
+cssh profile adopt personal --dry-run
+```
+
+### 6. Clonar Repositorios con `rclone`
 
 **Resolución automática por host:**
 ```bash
@@ -173,7 +189,7 @@ default = "personal"
 Para ejecutar toda la suite de pruebas unitarias e integrales:
 
 ```bash
-cd desk/cli
+cd desk/cssh
 go test -v ./...
 ```
 

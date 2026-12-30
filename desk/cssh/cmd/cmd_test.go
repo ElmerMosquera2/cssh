@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -177,7 +178,7 @@ func TestRcloneCLI(t *testing.T) {
 	if !strings.Contains(out, "[dry-run] Perfil resuelto: github-pers") {
 		t.Errorf("expected resolved profile github-pers, got: %s", out)
 	}
-	if !strings.Contains(out, "git -C cssh config core.sshCommand") {
+	if !strings.Contains(out, `git -C "cssh" config --local core.sshCommand`) {
 		t.Errorf("expected binding in dry run, got: %s", out)
 	}
 
@@ -194,5 +195,133 @@ func TestRcloneCLI(t *testing.T) {
 	_, err = executeCommand("rclone", "no-existe", "git@github.com:user/repo.git", "--dry-run")
 	if err == nil {
 		t.Fatal("expected error with non-existent explicit profile, got nil")
+	}
+}
+
+func TestProfileAdoptCLI(t *testing.T) {
+	tmpDir := t.TempDir()
+	t.Setenv("CSSH_CONFIG_DIR", tmpDir)
+
+	t.Cleanup(func() {
+		adoptRepo = "."
+		adoptDryRun = false
+	})
+
+	keyPers := filepath.Join(tmpDir, "id_ed25519_pers")
+	if err := os.WriteFile(keyPers, []byte("dummy-pers-key"), 0600); err != nil {
+		t.Fatalf("write keyPers: %v", err)
+	}
+	keyWork := filepath.Join(tmpDir, "id_ed25519_work")
+	if err := os.WriteFile(keyWork, []byte("dummy-work-key"), 0600); err != nil {
+		t.Fatalf("write keyWork: %v", err)
+	}
+
+	_, err := executeCommand("profile", "add", "personal",
+		"--key", keyPers,
+		"--email", "elmer@personal.dev",
+		"--name", "Elmer Personal",
+		"--host", "github.com",
+		"--no-gen-key",
+	)
+	if err != nil {
+		t.Fatalf("profile add personal error: %v", err)
+	}
+
+	_, err = executeCommand("profile", "add", "empresa",
+		"--key", keyWork,
+		"--email", "elmer@empresa.com",
+		"--name", "Elmer Work",
+		"--host", "gitlab.com",
+		"--no-gen-key",
+	)
+	if err != nil {
+		t.Fatalf("profile add empresa error: %v", err)
+	}
+
+	// Crear repositorio Git de prueba
+	repoDir := filepath.Join(tmpDir, "existing-repo")
+	if err := os.MkdirAll(repoDir, 0755); err != nil {
+		t.Fatalf("mkdir repoDir: %v", err)
+	}
+	if out, err := exec.Command("git", "-C", repoDir, "init").CombinedOutput(); err != nil {
+		t.Fatalf("git init error: %s (%v)", string(out), err)
+	}
+
+	// 1. Dry-run con --repo
+	out, err := executeCommand("profile", "adopt", "personal", "--repo", repoDir, "--dry-run")
+	if err != nil {
+		t.Fatalf("profile adopt dry-run error: %v", err)
+	}
+	if !strings.Contains(out, "[dry-run] Perfil resuelto: personal") {
+		t.Errorf("expected dry-run profile header, got: %s", out)
+	}
+	if _, err := exec.Command("git", "-C", repoDir, "config", "--local", "--get", "core.sshCommand").Output(); err == nil {
+		t.Errorf("expected dry-run not to modify .git/config")
+	}
+
+	// 2. Adoptar repositorio con --repo
+	out, err = executeCommand("profile", "adopt", "personal", "--repo", repoDir, "--dry-run=false")
+	if err != nil {
+		t.Fatalf("profile adopt error: %v", err)
+	}
+	if !strings.Contains(out, `adoptado con el perfil "personal"`) {
+		t.Errorf("expected adopt confirmation, got: %s", out)
+	}
+
+	gotSSH, err := exec.Command("git", "-C", repoDir, "config", "--local", "--get", "core.sshCommand").Output()
+	if err != nil {
+		t.Fatalf("get core.sshCommand: %v", err)
+	}
+	wantSSH := "ssh -i '" + filepath.ToSlash(keyPers) + "' -o IdentitiesOnly=yes"
+	if strings.TrimSpace(string(gotSSH)) != wantSSH {
+		t.Errorf("core.sshCommand = %q, want %q", strings.TrimSpace(string(gotSSH)), wantSSH)
+	}
+
+	gotName, err := exec.Command("git", "-C", repoDir, "config", "--local", "--get", "user.name").Output()
+	if err != nil || strings.TrimSpace(string(gotName)) != "Elmer Personal" {
+		t.Errorf("user.name = %q (err=%v), want 'Elmer Personal'", strings.TrimSpace(string(gotName)), err)
+	}
+
+	gotEmail, err := exec.Command("git", "-C", repoDir, "config", "--local", "--get", "user.email").Output()
+	if err != nil || strings.TrimSpace(string(gotEmail)) != "elmer@personal.dev" {
+		t.Errorf("user.email = %q (err=%v), want 'elmer@personal.dev'", strings.TrimSpace(string(gotEmail)), err)
+	}
+
+	// 3. Adoptar desde el directorio actual sin --repo cambiando a perfil empresa
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("getwd: %v", err)
+	}
+	if err := os.Chdir(repoDir); err != nil {
+		t.Fatalf("chdir: %v", err)
+	}
+	defer func() { _ = os.Chdir(origWD) }()
+
+	adoptRepo = "."
+	out, err = executeCommand("profile", "adopt", "empresa")
+	if err != nil {
+		t.Fatalf("profile adopt from cwd error: %v", err)
+	}
+	if !strings.Contains(out, `adoptado con el perfil "empresa"`) {
+		t.Errorf("expected adopt empresa confirmation, got: %s", out)
+	}
+
+	gotEmail, err = exec.Command("git", "-C", repoDir, "config", "--local", "--get", "user.email").Output()
+	if err != nil || strings.TrimSpace(string(gotEmail)) != "elmer@empresa.com" {
+		t.Errorf("updated user.email = %q (err=%v), want 'elmer@empresa.com'", strings.TrimSpace(string(gotEmail)), err)
+	}
+
+	// 4. Error con perfil inexistente
+	_, err = executeCommand("profile", "adopt", "no-existe", "--repo", repoDir)
+	if err == nil {
+		t.Fatal("expected error for non-existent profile, got nil")
+	}
+
+	// 5. Error en directorio que no es repo Git
+	nonGitDir := filepath.Join(tmpDir, "not-git")
+	_ = os.MkdirAll(nonGitDir, 0755)
+	_, err = executeCommand("profile", "adopt", "personal", "--repo", nonGitDir)
+	if err == nil {
+		t.Fatal("expected error for non-git directory, got nil")
 	}
 }
